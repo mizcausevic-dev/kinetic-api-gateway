@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased] - 2026-12-12
+
+### Documented
+- Added `docs/DESIGN.md`: authentication, rate limiting, failure modes, a trade-off table, known limits, and a control-to-test map, each statement cited to `path:line`.
+- Linked it from `README.md` and `docs/README.md`. No code changed.
+
 ## [1.0.0] - 2026-05-12
 
 ### Released
