@@ -33,6 +33,8 @@ GET /api/leads/:id/score -> fixture lead + linked account -> inputs, components,
 
 `POST /api/score` remains a stateless public calculator. `GET /api/leads/:id/score` is the reproducible lead-to-account example. The protected gateway has a separate client and data boundary and is disabled by default. See the [architecture diagrams](./architecture-diagrams.md) and [integration contract](./docs/integration-contract.md).
 
+Design decisions, their costs, and known limits are in [docs/DESIGN.md](./docs/DESIGN.md).
+
 ### Core Components
 
 | Component | Purpose | Key Files |
