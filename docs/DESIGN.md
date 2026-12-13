@@ -170,7 +170,7 @@ Logging. If the log sink throws, the request completes normally and only a fixed
 
 ## Known limits
 
-Stated as of 2026-12-12. This PR changes no code; each item is a candidate for its own change.
+Stated as of 2026-12-12. Item 1 has since been resolved; each open item is a candidate for its own change.
 
 1. **Resolved 2026-12-12: the production dependency audit failed on the earlier lockfile.** `npm audit --omit=dev --audit-level=high` exited 1, reporting body-parser 2.3.0 (high, GHSA-27r3-jxmh-p828), proxy-addr 2.0.7 (critical, GHSA-jqcg-44mw-7w3h) and qs 6.16.0 (moderate, GHSA-6pq8-jhm2-2vcw), all transitive through express 5.2.1. PR #39 refreshed the lockfile to body-parser 2.4.0, proxy-addr 2.0.8 and qs 6.17.2, and the CI job that runs this command (`.github/workflows/ci.yml:65-66`) now passes. `src/` sets no `trust proxy` value, and the proxy-addr advisory concerns trust-subnet matching; exploitability here was not assessed.
 2. **All gateway state lives in one process.** Rate buckets (`src/gateway/rateLimit.js:9`), delivery records, idempotency keys, tombstones and in-flight locks (`src/gateway/store.js:9-13`) are lost on restart and not shared across replicas. The delivery/deletion lock does not coordinate instances.
