@@ -8,6 +8,14 @@ All notable changes to this project are documented here.
 - Added `docs/DESIGN.md`: authentication, rate limiting, failure modes, a trade-off table, known limits, and a control-to-test map, each statement cited to `path:line`.
 - Linked it from `README.md` and `docs/README.md`. No code changed.
 
+### CI
+- Every GitHub Action in `ci.yml` and `codeql.yml` is upgraded to its current major release and pinned to a full commit SHA with a `# vX.Y.Z` comment. Before this, all of them were referenced by a movable major tag.
+  - `actions/checkout`: `v6` (tag) -> `v7.0.1` (`3d3c42e5aac5ba805825da76410c181273ba90b1`)
+  - `actions/setup-node`: `v6` (tag) -> `v7.2.0` (`8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`)
+  - `github/codeql-action/init`, `autobuild`, `analyze`: `v3` (tag) -> `v4.39.6` (`819595899d1cfe1cc8699600736abce75d59edb3`)
+- Every checkout step sets `persist-credentials: false`. No step pushes or calls the API through git, so none needs the token in `.git/config`.
+- `docs/DESIGN.md` line citations for the audit step moved from `ci.yml:61-62` to `ci.yml:65-66`.
+
 ## [1.0.0] - 2026-05-12
 
 ### Released

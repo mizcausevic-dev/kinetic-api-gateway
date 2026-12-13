@@ -172,7 +172,7 @@ Logging. If the log sink throws, the request completes normally and only a fixed
 
 Stated as of 2026-12-12. This PR changes no code; each item is a candidate for its own change.
 
-1. **The production dependency audit fails on the current lockfile.** `npm audit --omit=dev --audit-level=high` exits 1 locally on Node 24.11.0, reporting body-parser 2.3.0 (high, GHSA-27r3-jxmh-p828), proxy-addr 2.0.7 (critical, GHSA-jqcg-44mw-7w3h) and qs 6.16.0 (moderate, GHSA-6pq8-jhm2-2vcw), all transitive through express 5.2.1. The CI job that runs this command (`.github/workflows/ci.yml:61-62`) failed for the same packages on the 2026-10-28 Dependabot PR run. `src/` sets no `trust proxy` value, and the proxy-addr advisory concerns trust-subnet matching; exploitability here has not been assessed.
+1. **The production dependency audit fails on the current lockfile.** `npm audit --omit=dev --audit-level=high` exits 1 locally on Node 24.11.0, reporting body-parser 2.3.0 (high, GHSA-27r3-jxmh-p828), proxy-addr 2.0.7 (critical, GHSA-jqcg-44mw-7w3h) and qs 6.16.0 (moderate, GHSA-6pq8-jhm2-2vcw), all transitive through express 5.2.1. The CI job that runs this command (`.github/workflows/ci.yml:65-66`) failed for the same packages on the 2026-10-28 Dependabot PR run. `src/` sets no `trust proxy` value, and the proxy-addr advisory concerns trust-subnet matching; exploitability here has not been assessed.
 2. **All gateway state lives in one process.** Rate buckets (`src/gateway/rateLimit.js:9`), delivery records, idempotency keys, tombstones and in-flight locks (`src/gateway/store.js:9-13`) are lost on restart and not shared across replicas. The delivery/deletion lock does not coordinate instances.
 3. **Unauthenticated traffic is unprotected at the app layer.** The limiter runs after authentication (`src/gateway/router.js:41-42`), there is no per-IP limit, and JSON bodies up to 16 KB are parsed before authentication (`src/app.js:31`).
 4. **Operational limits cannot be set from the environment.** Rate limit values (`src/gateway/config.js:19-24`), source and delivery timeouts and attempts (`src/gateway/config.js:21-22`), and store caps and TTL (`src/gateway/router.js:40`) all use code defaults in an env-configured deployment.
@@ -194,7 +194,7 @@ Stated as of 2026-12-12. This PR changes no code; each item is a candidate for i
 
 ## How it is tested
 
-`npm test` runs `node --test` (`package.json:10`). CI runs it on Node 20, 22 and 24 (`.github/workflows/ci.yml:22-26`) and runs the production dependency audit separately (`.github/workflows/ci.yml:61-62`). Local run on 2026-12-12, Node 24.11.0: 36 tests, 36 passed, 0 failed.
+`npm test` runs `node --test` (`package.json:10`). CI runs it on Node 20, 22 and 24 (`.github/workflows/ci.yml:22-26`) and runs the production dependency audit separately (`.github/workflows/ci.yml:65-66`). Local run on 2026-12-12, Node 24.11.0: 36 tests, 36 passed, 0 failed.
 
 | Control | Test |
 | --- | --- |
