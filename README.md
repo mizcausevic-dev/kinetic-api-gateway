@@ -251,7 +251,7 @@ npm.cmd run render:diagrams
 npm.cmd run capture:evidence
 ```
 
-The render script reads [architecture-diagrams.md](./architecture-diagrams.md). The capture script starts a loopback API, checks the linked fixture result, runs `npm test`, and writes `screenshots/01-hero.png`, `02-feature.png`, and `03-proof.png` only after its checks pass. Set `PUPPETEER_EXECUTABLE_PATH` or `CHROME_PATH` if the browser is outside the standard install paths.
+Diagram generation with Mermaid CLI 12 requires Node.js 22.13 or newer. The gateway runtime remains compatible with Node.js 20. The render script reads [architecture-diagrams.md](./architecture-diagrams.md). The capture script starts a loopback API, checks the linked fixture result, runs `npm test`, and writes `screenshots/01-hero.png`, `02-feature.png`, and `03-proof.png` only after its checks pass. Set `PUPPETEER_EXECUTABLE_PATH` or `CHROME_PATH` if the browser is outside the standard install paths.
 
 ---
 

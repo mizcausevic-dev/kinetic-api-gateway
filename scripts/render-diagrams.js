@@ -81,7 +81,7 @@ async function main() {
       const input = path.join(temp, `diagram-${index + 1}.mmd`);
       const output = path.join(temp, outputs[index]);
       fs.writeFileSync(input, diagrams[index] + "\n", "utf8");
-      await run(process.execPath, [cli, "-i", input, "-o", output, "-b", "white", "-w", "1600", "-c", config], {
+      await run(process.execPath, [cli, "-i", input, "-o", output, "-b", "white", "--size", "1600", "-c", config], {
         ...process.env,
         PUPPETEER_EXECUTABLE_PATH: chrome
       });
