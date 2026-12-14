@@ -41,6 +41,8 @@ function createGatewayRouter({ clients, sourceAdapter, deliveryAdapter, allowDel
   router.use(createAuthMiddleware(clients));
   router.use(createRateLimiter({ ...rateLimit, now }));
 
+  router.use(express.json({ limit: "16kb" }));
+
   async function linkedScore(req, leadId) {
     const tenantId = req.gatewayClient.tenantId;
     validId(leadId);
@@ -52,6 +54,9 @@ function createGatewayRouter({ clients, sourceAdapter, deliveryAdapter, allowDel
       throw new GatewayError(404, "not_found", "Lead was not found.");
     }
     if (lead.deletedAt !== null) {
+      if (!isIsoDate(lead.deletedAt)) {
+        throw new GatewayError(502, "upstream_invalid_response", "Source deletion status is invalid.");
+      }
       store.suppress(tenantId, leadId);
       throw new GatewayError(410, "lead_deleted", "The lead has been deleted.");
     }
@@ -160,8 +165,8 @@ function createGatewayRouter({ clients, sourceAdapter, deliveryAdapter, allowDel
     if (!allowDelete) throw new GatewayError(403, "deletion_disabled", "Deletion is not enabled.");
     const leadId = validId(req.params.id);
     const tenantId = req.gatewayClient.tenantId;
-    store.suppress(tenantId, leadId);
-    const deleted = await sourceAdapter.deleteLead(tenantId, leadId);
+    const deleted = await store.deleteConfirmed(tenantId, leadId,
+      () => sourceAdapter.deleteLead(tenantId, leadId));
     if (!deleted) throw new GatewayError(404, "not_found", "Lead was not found.");
     res.status(204).end();
   });

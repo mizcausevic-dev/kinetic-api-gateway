@@ -14,6 +14,7 @@ const scoreRouter = require("./routes/score");
 const { errorHandler } = require("./middleware/errorHandler");
 const { requestLog } = require("./middleware/requestLog");
 const { createGatewayRouter } = require("./gateway/router");
+const { createPeerLimiter } = require("./gateway/rateLimit");
 const { loadGatewayFromEnv } = require("./gateway/config");
 
 dotenv.config();
@@ -28,15 +29,16 @@ function createApp({ gateway = loadGatewayFromEnv(), logger = gateway?.logger ||
   app.disable("x-powered-by");
   app.use(helmet());
   app.use(requestLog({ logger }));
-  app.use(express.json({ limit: "16kb" }));
-
-  app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiDocument));
   app.use("/health", healthRouter);
-  app.use("/api", cors());
-  app.use("/api/leads", leadsRouter);
-  app.use("/api/accounts", accountsRouter);
-  app.use("/api/campaigns", campaignsRouter);
-  app.use("/api/score", scoreRouter);
+  app.use("/gateway/v1", createPeerLimiter(gateway?.peerLimit));
+  if (process.env.NODE_ENV !== "production") {
+    app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiDocument));
+    app.use("/api", cors(), express.json({ limit: "16kb" }));
+    app.use("/api/leads", leadsRouter);
+    app.use("/api/accounts", accountsRouter);
+    app.use("/api/campaigns", campaignsRouter);
+    app.use("/api/score", scoreRouter);
+  }
   if (gateway) {
     app.use("/gateway/v1", createGatewayRouter(gateway));
   } else {
