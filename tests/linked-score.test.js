@@ -2,7 +2,7 @@ const { after, before, test } = require("node:test");
 const assert = require("node:assert/strict");
 const { Agent } = require("node:http");
 const supertest = require("supertest");
-const app = require("../src/app");
+const app = require("../src/app").createApp({ demo: true });
 const { leads } = require("../src/data");
 
 const agent = new Agent({ keepAlive: true });

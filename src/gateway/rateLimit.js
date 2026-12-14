@@ -1,3 +1,5 @@
+const { isIP } = require("node:net");
+
 function createRateLimiter({ windowMs = 60_000, max = 60, now = Date.now } = {}) {
   if (!Number.isSafeInteger(windowMs) || windowMs <= 0 || !Number.isSafeInteger(max) || max <= 0) {
     throw new TypeError("windowMs and max must be positive safe integers");
@@ -42,12 +44,15 @@ function createRateLimiter({ windowMs = 60_000, max = 60, now = Date.now } = {})
   };
 }
 
-// Direct peer only. A reverse proxy must enforce its own ingress limits.
+// Express walks right to left, stopping at the first untrusted hop.
+// A malformed address shares the direct peer limit instead of creating a new key.
 function createPeerLimiter({ max = 240, now = Date.now } = {}) {
   const peers = new Map();
   return (req, res, next) => {
     const time = now();
-    const ip = req.socket.remoteAddress;
+    const candidate = req.ip;
+    const address = isIP(candidate) && !candidate.includes("%") ? candidate : req.socket.remoteAddress;
+    const ip = isIP(address) === 6 ? new URL("http://[" + address + "]").hostname : address;
     // Entries are inserted in expiry order. Never grow the peer table without bound.
     for (const [key, value] of peers) {
       if (value.until > time) break;

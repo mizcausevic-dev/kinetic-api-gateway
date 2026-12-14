@@ -127,7 +127,7 @@ function hasKeyValue(node, key, value) {
 
 async function main() {
   const chrome = browserPath();
-  const app = require(path.join(root, "src", "app"));
+  const app = require(path.join(root, "src", "app")).createApp({ demo: true, gateway: null });
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "kinetic-evidence-"));
   const server = app.listen(0, "127.0.0.1");
   try {
