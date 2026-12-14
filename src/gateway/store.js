@@ -8,15 +8,22 @@ function digest(value) {
 function createGatewayStore({ now = Date.now, maxEntries = 1000, ttlMs = 86_400_000 } = {}) {
   const deliveries = new Map();
   const idempotency = new Map();
-  const tombstones = new Set();
+  const tombstones = new Map();
+  const pending = new Set();
+  const deliveryCounts = new Map();
+
+  function forget(id, record) {
+    deliveries.delete(id);
+    idempotency.delete(record.keyHash);
+    deliveryCounts.set(record.tenantId, deliveryCounts.get(record.tenantId) - 1);
+  }
   const inFlightByLead = new Map();
   const activeDeliveries = new Map();
 
   function purgeExpired() {
     for (const [id, record] of deliveries) {
       if (!activeDeliveries.has(id) && now() - record.createdAt >= ttlMs) {
-        deliveries.delete(id);
-        idempotency.delete(record.keyHash);
+        forget(id, record);
       }
     }
   }
@@ -26,22 +33,52 @@ function createGatewayStore({ now = Date.now, maxEntries = 1000, ttlMs = 86_400_
   }
 
   function isDeleted(tenantId, leadId) {
-    return tombstones.has(leadKey(tenantId, leadId));
+    return tombstones.get(tenantId)?.has(leadKey(tenantId, leadId)) ?? false;
   }
 
-  function suppress(tenantId, leadId) {
+  function hold(tenantId, leadId) {
     const key = leadKey(tenantId, leadId);
     if (inFlightByLead.has(key)) {
       throw new GatewayError(409, "delivery_in_progress", "A delivery is in progress for this lead.");
     }
-    if (!tombstones.has(key) && tombstones.size >= maxEntries) {
+    if (pending.has(key)) {
+      throw new GatewayError(409, "deletion_pending", "Deletion is already pending.");
+    }
+    const tenant = tombstones.get(tenantId) || new Set();
+    if (!tenant.has(key) && tenant.size >= maxEntries) {
       throw new GatewayError(503, "store_full", "The gateway cannot safely accept more deletions.");
     }
-    tombstones.add(key);
+    tenant.add(key);
+    tombstones.set(tenantId, tenant);
+    return key;
+  }
+
+  // A pending reservation blocks delivery but only a confirmed delete retires records.
+  async function deleteConfirmed(tenantId, leadId, remove) {
+    const key = leadKey(tenantId, leadId);
+    if (pending.has(key)) throw new GatewayError(409, "deletion_pending", "Deletion is already pending.");
+    if (isDeleted(tenantId, leadId)) return true;
+    hold(tenantId, leadId);
+    pending.add(key);
+    let confirmed = false;
+    try {
+      confirmed = await remove() === true;
+      if (confirmed) retire(key);
+      return confirmed;
+    } finally {
+      pending.delete(key);
+      if (!confirmed) tombstones.get(tenantId).delete(key);
+    }
+  }
+
+  function suppress(tenantId, leadId) {
+    retire(hold(tenantId, leadId));
+  }
+
+  function retire(key) {
     for (const [id, record] of deliveries) {
       if (record.leadHash === key) {
-        deliveries.delete(id);
-        idempotency.delete(record.keyHash);
+        forget(id, record);
       }
     }
   }
@@ -60,13 +97,14 @@ function createGatewayStore({ now = Date.now, maxEntries = 1000, ttlMs = 86_400_
       }
       return { record: existing, created: false };
     }
-    if (deliveries.size >= maxEntries) {
+    if ((deliveryCounts.get(tenantId) || 0) >= maxEntries) {
       throw new GatewayError(503, "store_full", "The gateway cannot safely accept more deliveries.");
     }
     const record = {
       id: randomUUID(), tenantId, clientId, leadHash: leadKey(tenantId, leadId), keyHash,
       state: "pending", attempts: 0, code: null, upstreamStatus: null, createdAt: now()
     };
+    deliveryCounts.set(tenantId, (deliveryCounts.get(tenantId) || 0) + 1);
     deliveries.set(record.id, record);
     idempotency.set(keyHash, record.id);
     activeDeliveries.set(record.id, record.leadHash);
@@ -99,7 +137,7 @@ function createGatewayStore({ now = Date.now, maxEntries = 1000, ttlMs = 86_400_
     return record?.tenantId === tenantId && record?.clientId === clientId ? record : null;
   }
 
-  return { reserve, update, get, suppress, isDeleted, release };
+  return { reserve, update, get, deleteConfirmed, suppress, isDeleted, release };
 }
 
 module.exports = { createGatewayStore };

@@ -43,6 +43,9 @@ function createHttpSourceAdapter({ baseUrl, token, timeoutMs = 2000, allowHttpLo
       }
       if (method === "DELETE") {
         await response.body?.cancel();
+        if (response.status !== 200 && response.status !== 204) {
+          throw new GatewayError(502, "deletion_unconfirmed", "Source deletion was not confirmed.");
+        }
         return true;
       }
       return readJsonLimited(response);

@@ -42,4 +42,25 @@ function createRateLimiter({ windowMs = 60_000, max = 60, now = Date.now } = {})
   };
 }
 
-module.exports = { createRateLimiter };
+// Direct peer only. A reverse proxy must enforce its own ingress limits.
+function createPeerLimiter({ max = 240, now = Date.now } = {}) {
+  const peers = new Map();
+  return (req, res, next) => {
+    const time = now();
+    const ip = req.socket.remoteAddress;
+    // Entries are inserted in expiry order. Never grow the peer table without bound.
+    for (const [key, value] of peers) {
+      if (value.until > time) break;
+      peers.delete(key);
+    }
+    if (!peers.has(ip) && peers.size < 4096) peers.set(ip, { count: 0, until: time + 60000 });
+    const peer = peers.get(ip);
+    if (!peer || ++peer.count > max) {
+      res.setHeader("Retry-After", "60");
+      return res.status(429).json({ error: { code: "rate_limited", message: "Rate limit exceeded." } });
+    }
+    next();
+  };
+}
+
+module.exports = { createRateLimiter, createPeerLimiter };

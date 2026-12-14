@@ -25,6 +25,10 @@ function requestLog({ logger = console } = {}) {
         status: res.statusCode,
         durationMs: Number((Number(process.hrtime.bigint() - start) / 1_000_000).toFixed(2))
       };
+      if (req.gatewayClient) {
+        record.clientId = req.gatewayClient.id;
+        record.tenantId = req.gatewayClient.tenantId;
+      }
       const route = safeRouteTemplate(req.route?.path);
       if (route) record.route = route;
       try {

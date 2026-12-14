@@ -9,10 +9,10 @@ const { createHttpSourceAdapter } = require("../src/gateway/source");
 const { GatewayError } = require("../src/gateway/errors");
 
 const clock = Date.parse("2026-09-29T12:00:00.000Z");
-const tokenA = "synthetic-gateway-client-a";
-const tokenA2 = "synthetic-gateway-client-a-2";
-const tokenB = "synthetic-gateway-client-b";
-const tokenLimited = "synthetic-gateway-client-limited";
+const tokenA = "synthetic-gateway-client-a".repeat(2);
+const tokenA2 = "synthetic-gateway-client-a-2".repeat(2);
+const tokenB = "synthetic-gateway-client-b".repeat(2);
+const tokenLimited = "synthetic-gateway-client-limited".repeat(2);
 const fullScopes = ["scores:read", "deliveries:write", "deliveries:read", "leads:delete"];
 const hash = (token) => createHash("sha256").update(token).digest("hex");
 const clients = [
@@ -457,5 +457,68 @@ test("logs and 404 responses omit URL, query, body, bearer token, and contact ca
       assert.equal(evidence.includes(secret), false, secret);
     }
     assert.match(response.headers["x-request-id"], /^[0-9a-f-]{36}$/);
+  });
+});
+
+test("store quotas isolate tenants and unconfirmed deletions release capacity", async () => {
+  const store = require("../src/gateway/store").createGatewayStore({ maxEntries: 1 });
+  const reserve = (tenantId, leadId) => store.reserve({ tenantId, clientId: "client", leadId, idempotencyKey: leadId });
+  assert.equal(await store.deleteConfirmed("a", "missing", async () => false), false);
+  assert.equal(store.isDeleted("a", "missing"), false);
+  await assert.rejects(store.deleteConfirmed("a", "timeout", async () => { throw new Error("timeout"); }));
+  assert.equal(store.isDeleted("a", "timeout"), false);
+  store.suppress("a", "old");
+  assert.throws(() => store.suppress("a", "other"));
+  store.suppress("b", "old");
+  reserve("a", "new");
+  assert.throws(() => reserve("a", "other"));
+  reserve("b", "new");
+});
+
+test("an absent lead can later be created and authenticated logs use configured IDs", async () => {
+  const sourceAdapter = createSource();
+  const records = [];
+  await withApp(makeGateway({ sourceAdapter, allowDelete: true, logger: row => records.push(row) }), async api => {
+    const path = "/gateway/v1/leads/future";
+    assert.equal((await api.delete(path).set("Authorization", "Bearer " + tokenA)).status, 404);
+    sourceAdapter.leads.set("tenant-a:future", lead("future", "tenant-a", "acct-001"));
+    assert.equal((await api.get(path + "/score").set("Authorization", "Bearer " + tokenA)).status, 200);
+    assert.equal(records[0].clientId, "client-a");
+    assert.equal(records[0].tenantId, "tenant-a");
+  });
+});
+
+test("the peer limit runs before authentication and body parsing", async () => {
+  await withApp(makeGateway({ peerLimit: { max: 1 } }), async api => {
+    const send = () => api.post("/gateway/v1/deliveries").set("Content-Type", "application/json").send("{");
+    assert.equal((await send()).status, 401);
+    assert.equal((await send()).status, 429);
+  });
+});
+
+test("production omits interactive docs and demo data", async () => {
+  const original = process.env.NODE_ENV;
+  try {
+    process.env.NODE_ENV = "production";
+    await withApp(makeGateway(), async api => {
+      assert.equal((await api.get("/docs/")).status, 404);
+      assert.equal((await api.get("/api/leads")).status, 404);
+      assert.equal((await api.get("/health")).status, 200);
+    });
+  } finally {
+    if (original === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = original;
+  }
+});
+
+test("malformed deletion status cannot permanently retire a lead", async () => {
+  const sourceAdapter = createSource();
+  const record = sourceAdapter.leads.get("tenant-a:lead-001");
+  await withApp(makeGateway({ sourceAdapter }), async api => {
+    const get = () => api.get("/gateway/v1/leads/lead-001/score").set("Authorization", "Bearer " + tokenA);
+    delete record.deletedAt;
+    assert.equal((await get()).status, 502);
+    record.deletedAt = null;
+    assert.equal((await get()).status, 200);
   });
 });

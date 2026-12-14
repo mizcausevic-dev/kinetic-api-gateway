@@ -13,7 +13,7 @@ function createAuthMiddleware(clients) {
   const configuredClients = clients.map((client) => {
     if (
       !client ||
-      typeof client.id !== "string" || !client.id ||
+      typeof client.id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(client.id) ||
       typeof client.tenantId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(client.tenantId) ||
       typeof client.tokenHash !== "string" || !/^[0-9a-f]{64}$/i.test(client.tokenHash) ||
       !Array.isArray(client.scopes) ||
@@ -38,7 +38,7 @@ function createAuthMiddleware(clients) {
 
   return function authenticate(req, res, next) {
     const authorization = req.headers.authorization;
-    const bearer = typeof authorization === "string" && /^Bearer ([^\s]{1,2048})$/i.exec(authorization);
+    const bearer = typeof authorization === "string" && /^Bearer ([^\s]{32,2048})$/i.exec(authorization);
     if (!bearer) {
       res.setHeader("WWW-Authenticate", "Bearer");
       return next(httpError(401, "unauthorized", "Authentication is required."));

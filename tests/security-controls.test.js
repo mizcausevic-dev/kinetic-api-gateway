@@ -12,8 +12,8 @@ const agent = new Agent({ keepAlive: true });
 const request = (app) => ({ get: (url) => supertest(app).get(url).agent(agent) });
 after(() => agent.destroy());
 
-const tokenA = "synthetic-test-token-a";
-const tokenB = "synthetic-test-token-b";
+const tokenA = "synthetic-test-token-a".repeat(2);
+const tokenB = "synthetic-test-token-b".repeat(2);
 const digest = (token) => createHash("sha256").update(token).digest("hex");
 const clients = [
   { id: "client-a", tenantId: "tenant-a", tokenHash: digest(tokenA), scopes: ["leads:read"] },
@@ -101,7 +101,7 @@ test("request logs and request IDs never include query, body, token, or spoofed 
   assert.match(response.headers["x-request-id"], /^[0-9a-f-]{36}$/);
   assert.notEqual(response.headers["x-request-id"], "spoofed-id");
   assert.equal(records.length, 1);
-  assert.deepEqual(Object.keys(records[0]).sort(), ["durationMs", "method", "requestId", "route", "status"]);
+  assert.deepEqual(Object.keys(records[0]).sort(), ["clientId", "durationMs", "method", "requestId", "route", "status", "tenantId"]);
   assert.equal(records[0].route, "/api/leads/:id");
   const serialized = JSON.stringify(records[0]);
   for (const sensitive of ["SECRET_CANARY", "person@example.test", tokenA, "BODY_CANARY", "spoofed-id", "lead-1"]) {
