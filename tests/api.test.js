@@ -2,7 +2,8 @@ const { after, before, test } = require("node:test");
 const assert = require("node:assert/strict");
 const { Agent } = require("node:http");
 const supertest = require("supertest");
-const app = require("../src/app");
+const { createApp } = require("../src/app");
+const app = createApp({ demo: true });
 const { errorHandler } = require("../src/middleware/errorHandler");
 
 // Superagent's per-request connection-close path resets intermittently on Windows.
@@ -75,7 +76,7 @@ test("GET /api/leads/:id returns a clear 404 for an unknown lead", async () => {
 
 test("unknown lead email canary is absent from response and structured request log", async () => {
   const records = [];
-  const isolated = app.createApp({ gateway: null, logger: (record) => records.push(record) });
+  const isolated = createApp({ demo: true, gateway: null, logger: (record) => records.push(record) });
   const listener = isolated.listen(0, "127.0.0.1");
   await new Promise((resolve) => listener.once("listening", resolve));
   try {

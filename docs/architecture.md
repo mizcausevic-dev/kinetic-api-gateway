@@ -7,7 +7,7 @@ The Express service has two distinct surfaces:
 - Public `/api` exposes fictional lead, account, and campaign fixtures, an unauthenticated calculator, and a read-only lead-to-account score. Do not send real records to these routes.
 - Protected `/gateway/v1` is disabled by default. With complete server-side configuration, it reads a versioned HTTP source, checks tenant and scoring consent, computes a score in memory, and can send a minimal signed event to a configured destination. Only local HTTP mocks have been exercised; no live CRM integration is verified.
 
-`src/app.js` creates the app. Incoming requests pass through `helmet`, a request-ID and safe route-template logger, and a 16 KB JSON parser. Swagger UI is served at `/docs`; `/health` reports process status. Open CORS is mounted only on the public `/api` demo routes. Unknown routes and application errors use one JSON error handler. The log omits raw URLs, query strings, bodies, and credentials.
+`src/app.js` creates the app. Incoming requests pass through `helmet`, a request-ID and safe route-template logger, and a 16 KB JSON parser. Only an explicitly enabled non-production demo serves Swagger UI at `/docs`; `/health` reports process status. Demo routes use same-origin access by default and accept one optional configured origin. Unknown routes and application errors use one JSON error handler. The log omits raw URLs, query strings, bodies, and credentials.
 
 ## Public fixture flow
 

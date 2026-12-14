@@ -2,7 +2,7 @@
 
 Synthetic B2B SaaS reference API for **traceable, explainable lead scoring** and a protected integration contract.
 
-This is a demonstration service. The public resource endpoints use fictional fixtures; public `POST /api/score` accepts caller-provided inputs without authentication. The protected `/gateway/v1` integration is configured separately and tested against local HTTP mocks; it is not a verified live CRM connection. The bundled names, email addresses, and campaign metrics are fictional. Do not submit real customer data to a public instance.
+This is a demonstration service. With a local demo enabled, the public resource endpoints use fictional fixtures; public `POST /api/score` accepts caller-provided inputs without authentication. The protected `/gateway/v1` integration is configured separately and tested against local HTTP mocks; it is not a verified live CRM connection. The bundled names, email addresses, and campaign metrics are fictional. Do not submit real customer data to a public instance.
 
 > **What this repo proves**
 >
@@ -205,7 +205,7 @@ npm ci
 # 3. Create local environment file
 cp .env.example .env
 
-# 4. Start the API
+# 4. Start with health only. For local fixtures, set GATEWAY_DEMO_ENABLED=true in .env first.
 npm start
 ```
 
@@ -219,7 +219,7 @@ if (-not (Test-Path -LiteralPath '.env')) { Copy-Item -LiteralPath '.env.example
 npm.cmd start
 ```
 
-The copied environment file keeps the protected gateway disabled. Do not add credentials unless you have an authorized source and destination for the protected contract.
+The copied environment file keeps the demo and protected gateway disabled. Only health is available by default. To use the fixture examples and Swagger below, set `GATEWAY_DEMO_ENABLED=true` and restart outside production. The demo is same-origin unless `GATEWAY_DEMO_ORIGIN` names one exact HTTP(S) origin without a trailing slash. Never expose demo data on a shared deployment. Do not add credentials unless you have an authorized source and destination for the protected contract.
 
 Swagger UI is available at `http://localhost:3000/docs`.
 
@@ -315,7 +315,7 @@ The captures are reproducible with `npm.cmd run capture:evidence` and live in [`
 - The public `/api` paths have no authentication. Resource reads use fictional fixtures; `POST /api/score` must receive synthetic inputs only.
 - `/gateway/v1` is a separate, disabled-by-default reference surface. It identifies a client and tenant from server-configured bearer-token hashes, then enforces route scopes: `scores:read`, `deliveries:write`, `deliveries:read`, and `leads:delete`.
 - The configured source owns records. The gateway reads them using its own credential, requires current `sales-prioritization` consent, and scores in memory. Inbound client credentials are not forwarded upstream.
-- In production set `NODE_ENV=production` to omit demo data and Swagger. Use random bearer credentials of at least 32 characters (generate from 32 random bytes) and opaque client and tenant IDs suitable for logs. The direct peer cap is 240 requests per minute before auth. Deploy an edge limiter for shared proxies.
+- Production always omits demo data and Swagger. Use random bearer credentials of at least 32 characters (generate from 32 random bytes) and opaque client and tenant IDs suitable for logs. The pre-auth cap is 240 requests per minute per direct peer. Only if your ingress strips or overwrites client-supplied forwarding headers, list its exact IPs in `GATEWAY_TRUSTED_PROXIES`, separated by commas. Express then uses the first untrusted address from the right. Never trust arbitrary hops. Malformed addresses fall back to the peer. Enforce edge limits for shared ingress and across replicas. Authenticated quotas remain separate by tenant and client.
 - Each configured tenant gets up to 1,000 delivery entries and 1,000 suppression entries per process. A pending deletion prevents a concurrent send. Missing and failed deletes release the hold. The source must confirm deletion with 200 or 204. Reconcile ambiguous timeouts with the source.
 - Receivers should reject stale or future timestamps beyond a short clock tolerance, verify the HMAC over the exact timestamp, period and raw body using constant-time comparison, and atomically deduplicate signed delivery IDs across retries before applying side effects.
 - Outbound score events are signed with HMAC-SHA256 and sent with an idempotency key. Delivery status and deletion suppression are process-local; neither survives restart or coordinates multiple instances.
