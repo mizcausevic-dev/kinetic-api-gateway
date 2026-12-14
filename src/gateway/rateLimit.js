@@ -52,7 +52,9 @@ function createPeerLimiter({ max = 240, now = Date.now } = {}) {
     const time = now();
     const candidate = req.ip;
     const address = isIP(candidate) && !candidate.includes("%") ? candidate : req.socket.remoteAddress;
-    const ip = isIP(address) === 6 ? new URL("http://[" + address + "]").hostname : address;
+    // The socket may carry a link-local interface scope. Strip it before
+    // canonicalizing the IPv6 address. Never take a scope from a header.
+    const ip = isIP(address) === 6 ? new URL("http://[" + address.split("%")[0] + "]").hostname : address;
     // Entries are inserted in expiry order. Never grow the peer table without bound.
     for (const [key, value] of peers) {
       if (value.until > time) break;

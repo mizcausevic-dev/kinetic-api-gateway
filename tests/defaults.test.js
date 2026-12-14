@@ -3,6 +3,21 @@ const assert = require("node:assert/strict");
 const request = require("supertest");
 const { createApp } = require("../src/app");
 
+const { createPeerLimiter } = require("../src/gateway/rateLimit");
+
+test("a scoped IPv6 peer shares a canonical bucket across address spellings", () => {
+  const limit = createPeerLimiter({ max: 1 });
+  const res = { setHeader() {}, status: code => ({ json: () => code }) };
+  const call = ip => {
+    let accepted = false;
+    const failure = limit({ ip, socket: { remoteAddress: ip } }, res, () => { accepted = true; });
+    return accepted ? 200 : failure;
+  };
+  assert.equal(call("fe80::1%eth0"), 200);
+  assert.equal(call("fe80:0:0:0:0:0:0:1%eth0"), 429);
+  assert.equal(call("fe80::2%eth0"), 200);
+});
+
 const app = (options = {}) => createApp({ gateway: null, logger: () => {}, ...options });
 test("no configuration means no demo, docs or cross-origin access", async () => {
   const keys = ["GATEWAY_DEMO_ENABLED", "NODE_ENV"];
